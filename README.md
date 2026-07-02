@@ -207,50 +207,126 @@ Tune these to control:
 - retry/budget behavior
 - prompt strictness and output contracts
 
----
+## 8) Integrating in other Repositories (Step-by-Step Setup)
 
-## 8) CI workflow integration
+To use `agentic-pr-reviewer` in another repository, follow these quick integration steps:
 
-Reusable workflow: `.github/workflows/reusable-review.yml`
-
-Caller repositories can invoke it with `workflow_call`, pass:
-
-- GitHub token (`token`)
-- Gemini API key (`gemini_api_key`)
-
-Required permission for posting reviews/comments:
+### Step 1: Create a GitHub Action Workflow
+Create `.github/workflows/agentic-review.yml` in the repository you want to review:
 
 ```yaml
-permissions:
-  contents: read
-  pull-requests: write
+name: Automated Code Review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+
+    steps:
+      - name: Checkout caller repo
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Run Agentic Reviewer
+        uses: shashiazad/agentic-pr-reviewer/.github/workflows/reusable-review.yml@main
+        with:
+          severity: "info"     # Minimum severity to post (info, warn, error)
+          max_comments: 25     # Maximum inline comments to avoid PR spam
+        secrets:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          gemini_api_key: ${{ secrets.GEMINI_API_KEY }}
+```
+
+### Step 2: Add Repository Secrets
+Get a Gemini API Key from Google AI Studio and add it as a repository secret under **Settings** ➔ **Secrets and variables** ➔ **Actions** in your caller repository:
+- **Name**: `GEMINI_API_KEY`
+- **Value**: `[your_gemini_api_key_here]`
+
+### Step 3: Configure Project-level Review Policies (Optional)
+Add a `.ai-reviewer.json` file to the root of your repository to customize the rules. Below is a complete configuration specification:
+
+```json
+{
+  "linters": [
+    {
+      "name": "eslint",
+      "languages": ["js_ts"],
+      "command": ["npx", "eslint"],
+      "scope": "file",
+      "success_codes": [0]
+    },
+    {
+      "name": "black",
+      "languages": ["python"],
+      "command": ["black", "--check", "--diff", "."],
+      "scope": "directory",
+      "success_codes": [0]
+    }
+  ],
+  "language_map": {
+    ".py": "python",
+    ".js": "js_ts",
+    ".ts": "js_ts"
+  },
+  "secret_patterns": [
+    {
+      "pattern": "secret_key\\s*[:=]\\s*['\"][^'\"]{8,}['\"]",
+      "message": "Custom secret check: Avoid committing API keys.",
+      "suggestion": "Use a secret manager.",
+      "ignore_case": true
+    }
+  ],
+  "commenter": {
+    "enable_approval": true,
+    "blocking_severities": ["error", "warn"]
+  }
+}
 ```
 
 ---
 
-## 9) High-level architecture summary
+## 9) Customizing Models & Approvals
 
-1. **fetch_pr** — Fetch PR metadata from GitHub API
-2. **plan_and_diff** — Fetch unified diff, filter files, chunk for LLM, select linters
-3. **run_linters** — Execute relevant linters (Terraform, YAML, Ansible, Black, ShellCheck)
-4. **review_chunks** — Deterministic regex scans + LLM review per chunk (via `langchain-google-genai`)
-5. **critique** — Deduplicate, validate severity, enforce comment budget, detect contradictions
-6. **post_comments** — Post inline comments + summary as GitHub review (`REQUEST_CHANGES` for blocking issues)
-7. **summarize** — Log final stats and return structured receipt
+### Swapping Gemini Models
+The reviewer uses the `gemini-3.5-flash` model by default for fast, cost-efficient reviews. If you want to use a more powerful model (e.g. `gemini-1.5-pro` or future models) in your repository, simply configure the `GEMINI_MODEL_NAME` environment variable in your workflow run step:
 
-All nodes are wired into a compiled **LangGraph `StateGraph`** with conditional routing for skip, budget, and error paths.
+```yaml
+      - name: Run Agentic Reviewer
+        uses: shashiazad/agentic-pr-reviewer/.github/workflows/reusable-review.yml@main
+        env:
+          GEMINI_MODEL_NAME: "gemini-1.5-pro"
+        # ...
+```
+
+### PR Auto-Approval
+Set `"enable_approval": true` inside `.ai-reviewer.json`'s `"commenter"` config block to instruct the bot to submit an **APPROVE** review event if no issues of `"blocking_severities"` (like `error` or `warn`) are found. If blocking findings are present, it will default to a `COMMENT` review event unless the workflow is set to submit `REQUEST_CHANGES`.
 
 ---
 
-## 10) Current scope
+## 10) High-Level Architecture
 
-Best suited for infrastructure/automation and general script-heavy repositories.
+```
+fetch_pr → plan_and_diff →[skip?]→ run_linters → review_chunks
+                               │                       │
+                               ▼              [budget expired?]
+                        post_comments ◄── critique ◄───┘
+                               │
+                               ▼
+                           summarize → END
+```
 
-Supported-by-default language families include:
+1. **fetch_pr** — Fetch PR metadata from GitHub API
+2. **plan_and_diff** — Fetch unified diff, filter files, chunk for LLM, select linters
+3. **run_linters** — Execute relevant linters (dynamically configured in `.ai-reviewer.json` or fallback defaults)
+4. **review_chunks** — Deterministic regex scans + LLM review per chunk (via `langchain-google-genai`)
+5. **critique** — Deduplicate, validate severity, enforce comment budget, detect contradictions
+6. **post_comments** — Post inline comments + summary as GitHub review (submits `APPROVE` on clean runs if configured)
+7. **summarize** — Log final stats and return structured receipt
 
-- Terraform / HCL
-- Ansible / YAML
-- Python
-- Bash/Shell
-
-The design is extensible for additional languages, scanners, and policy rules.

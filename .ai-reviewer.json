@@ -22,5 +22,9 @@
       "suggestion": "Move secrets to environment variables or a secret manager.",
       "ignore_case": true
     }
-  ]
+  ],
+  "commenter": {
+    "enable_approval": true,
+    "blocking_severities": ["error", "warn"]
+  }
 }

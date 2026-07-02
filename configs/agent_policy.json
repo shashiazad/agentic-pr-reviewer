@@ -46,6 +46,8 @@
     "inline_prefix": true,
     "max_inline_comments": 25,
     "review_event": "COMMENT",
+    "enable_approval": true,
+    "blocking_severities": ["error", "warn"],
     "nit_consolidation": true,
     "nit_threshold": 3,
     "dry_run": false

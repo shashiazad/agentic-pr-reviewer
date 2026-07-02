@@ -69,25 +69,43 @@ class CommentAgent:
             logger.info("Dry-run: would post %d inline comments", len(inline_issues))
             return receipt
 
+        # Determine review event dynamically
+        event_policy = self.policy.get("review_event", "COMMENT")
+        enable_approval = self.policy.get("enable_approval", False)
+        blocking_severities = self.policy.get("blocking_severities", ["error"])
+
+        has_blocking = any(i.get("severity") in blocking_severities for i in issues)
+
+        if has_blocking:
+            review_event = "REQUEST_CHANGES" if event_policy == "REQUEST_CHANGES" else "COMMENT"
+        elif enable_approval and not issues:
+            review_event = "APPROVE"
+        else:
+            review_event = "COMMENT"
+
         # Prefer batch review API for efficiency
         review_comments = self._build_review_comments(inline_issues)
-        # Always use COMMENT — the AI reviewer provides advisory suggestions only.
-        # Developers should review findings and decide whether to act on them.
-        # Never use REQUEST_CHANGES or APPROVE to avoid blocking the PR workflow.
-        review_event = "COMMENT"
-        if review_comments:
+
+        # Call post_review if we have inline comments OR if it's an approval review
+        if review_comments or review_event == "APPROVE":
             try:
+                if review_event == "APPROVE":
+                    body_text = "Review completed. Everything looks good!"
+                else:
+                    body_text = f"Found **{len(issues)}** issue(s) that need attention. Please review the inline comments below."
+
                 review_id = self.gh.post_review(
                     repo=repo,
                     pr=pr_number,
                     commit_sha=head_sha,
-                    body=f"Found **{len(issues)}** issue(s) that need attention. Please review the inline comments below.",
+                    body=body_text,
                     comments=review_comments,
                     event=review_event,
                 )
-                receipt["inline_ids"].append({"review_id": review_id})
+                receipt["inline_ids"].append({"review_id": review_id, "event": review_event})
                 logger.info(
-                    "Posted batch review with %d comments (review_id=%s)",
+                    "Submitted batch review (event=%s, comments=%d, review_id=%s)",
+                    review_event,
                     len(review_comments),
                     review_id,
                 )
