@@ -1,0 +1,20 @@
+# Python virtual environments
+.venv/
+venv/
+ENV/
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# IDE files
+.vscode/
+.idea/
+.DS_Store
+
+# Local config / logs / state
+ai-reviewer-audit.json*
+audit.jsonl
+*.log

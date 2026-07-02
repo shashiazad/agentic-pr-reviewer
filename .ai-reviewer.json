@@ -1,0 +1,26 @@
+{
+  "linters": [
+    {
+      "name": "black",
+      "languages": ["python"],
+      "command": ["black", "--check", "--diff", "."],
+      "scope": "directory",
+      "success_codes": [0]
+    },
+    {
+      "name": "shellcheck",
+      "languages": ["bash"],
+      "command": ["shellcheck", "-f", "gcc"],
+      "scope": "file",
+      "success_codes": [0]
+    }
+  ],
+  "secret_patterns": [
+    {
+      "pattern": "(?:password|passwd|pwd|secret|api.?key|access.?key|auth.?token|private.?key)\\s*[:=]\\s*['\"][^'\"\\s]{8,}['\"]",
+      "message": "Potential hardcoded secret",
+      "suggestion": "Move secrets to environment variables or a secret manager.",
+      "ignore_case": true
+    }
+  ]
+}
