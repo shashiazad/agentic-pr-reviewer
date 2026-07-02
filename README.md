@@ -33,7 +33,7 @@ Both pipelines review PR diffs and post comments through GitHub APIs.
 
 - **Language:** Python 3.11+
 - **LLM provider:** Google Gemini via `langchain-google-genai` (`ChatGoogleGenerativeAI`)
-- **Model default:** `gemini-2.0-flash`
+- **Model default:** `gemini-3.5-flash`
 - **Orchestration:** LangGraph `StateGraph` (compiled, conditional-edge pipeline)
 - **LLM framework:** LangChain Core (message types, model abstraction)
 - **GitHub integration:** GitHub REST API (PR metadata, comments, reviews)

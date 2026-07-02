@@ -10,7 +10,7 @@ Usage:
 Environment overrides:
     GITHUB_TOKEN           — GitHub API token (required)
     GEMINI_API_KEY         — Google Gemini API key (required)
-    GEMINI_MODEL_NAME      — Gemini model name (default: gemini-2.0-flash)
+    GEMINI_MODEL_NAME      — Gemini model name (default: gemini-3.5-flash)
     AI_REVIEW_MAX_COMMENTS — max inline comments (default: 20)
     AI_REVIEW_SEVERITY     — minimum severity: info, warn, error
     AI_REVIEW_TEMPERATURE  — LLM temperature (default: 0.1)

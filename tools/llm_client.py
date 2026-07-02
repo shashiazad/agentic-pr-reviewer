@@ -73,7 +73,7 @@ class LLMClient:
 
     Environment overrides:
       GEMINI_API_KEY         — Google Gemini API key (required)
-      GEMINI_MODEL_NAME      — Gemini model name (default: gemini-2.0-flash)
+      GEMINI_MODEL_NAME      — Gemini model name (default: gemini-3.5-flash)
       AI_REVIEW_TEMPERATURE  — prompt temperature
       AI_REVIEW_TIMEOUT      — per-call timeout in seconds
     """
@@ -101,7 +101,7 @@ class LLMClient:
         from langchain_google_genai import ChatGoogleGenerativeAI
 
         self._chat_model = ChatGoogleGenerativeAI(
-            model=os.environ.get("GEMINI_MODEL_NAME", "gemini-2.0-flash"),
+            model=os.environ.get("GEMINI_MODEL_NAME", "gemini-3.5-flash"),
             google_api_key=os.environ.get("GEMINI_API_KEY", ""),
             temperature=self.temperature,
             max_output_tokens=self.max_tokens,

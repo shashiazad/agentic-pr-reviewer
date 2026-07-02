@@ -39,7 +39,7 @@ Required keys:
 
 Optional tuning:
 
-- `GEMINI_MODEL_NAME` — model to use (default: `gemini-2.0-flash`)
+- `GEMINI_MODEL_NAME` — model to use (default: `gemini-3.5-flash`)
 - `MODEL_TEMPERATURE` — generation temperature (default: `0.1`)
 - `MODEL_MAX_TOKENS` — max output tokens (default: `1500`)
 - `MODEL_TIMEOUT_SECONDS` — request timeout (default: `120`)

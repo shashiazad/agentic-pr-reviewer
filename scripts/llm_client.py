@@ -92,7 +92,7 @@ class LLMClient:
         self._start_time = time.monotonic()
 
         self._chat_model = ChatGoogleGenerativeAI(
-            model=os.environ.get("GEMINI_MODEL_NAME", "gemini-2.0-flash"),
+            model=os.environ.get("GEMINI_MODEL_NAME", "gemini-3.5-flash"),
             google_api_key=os.environ.get("GEMINI_API_KEY", ""),
             temperature=cfg.temperature,
             max_output_tokens=cfg.max_tokens_per_request,

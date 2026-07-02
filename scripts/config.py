@@ -63,7 +63,7 @@ class ReviewerConfig:
     base_ref: str = ""
     head_sha: str = ""
     gemini_api_key: str = ""
-    gemini_model_name: str = "gemini-2.0-flash"
+    gemini_model_name: str = "gemini-3.5-flash"
 
 
 def load_config(config_path: Optional[str] = None) -> ReviewerConfig:
