@@ -18,7 +18,6 @@ Graph topology:
 
 from __future__ import annotations
 
-import traceback
 from typing import Any, TypedDict
 
 from langgraph.graph import END, StateGraph
@@ -26,7 +25,7 @@ from langgraph.graph import END, StateGraph
 from tools.common import get_logger, TimeBudget
 from tools.github_client import GitHubClient, PRMetadata
 from tools.llm_client import LLMClient
-from tools.linters import LintResult, run_all_linters
+from tools.linters import run_all_linters
 
 from agents.planner import PlannerAgent, ReviewPlan
 from agents.reviewer import ReviewerAgent

@@ -1,9 +1,7 @@
 """Tests for tools/common.py — hashing, redaction, config helpers, budget timer."""
 
-import json
 import time
 import pytest
-from pathlib import Path
 
 from tools.common import (
     stable_hash,
@@ -11,7 +9,6 @@ from tools.common import (
     load_json_file,
     env_int,
     env_float,
-    env_or,
     TimeBudget,
 )
 
