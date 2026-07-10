@@ -17,8 +17,6 @@ On unrecoverable node failure → fail_gracefully → END
 
 from __future__ import annotations
 
-import json
-import os
 from pathlib import Path
 from typing import Any
 
@@ -28,13 +26,11 @@ from tools.common import (
     load_json_file,
     write_audit_log,
     env_int,
-    env_or,
 )
-from tools.github_client import GitHubClient, PRMetadata
+from tools.github_client import GitHubClient
 from tools.llm_client import LLMClient
-from tools.linters import LintResult
 
-from agents.planner import PlannerAgent, ReviewPlan
+from agents.planner import PlannerAgent
 from agents.reviewer import ReviewerAgent
 from agents.critic import CriticAgent
 from agents.commenter import CommentAgent

@@ -6,10 +6,9 @@ import json
 from dataclasses import dataclass, field
 from typing import Any
 
-from tools.common import get_logger, load_json_file, TimeBudget
+from tools.common import get_logger, TimeBudget
 from tools.diff_utils import (
     DiffChunk,
-    FileDiff,
     filter_files,
     parse_unified_diff,
     chunk_file_diff,

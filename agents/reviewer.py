@@ -5,10 +5,10 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from tools.common import get_logger, load_json_file, TimeBudget
+from tools.common import get_logger, TimeBudget
 from tools.llm_client import LLMClient
 from tools.linters import LintResult
-from agents.planner import FileTask, ReviewPlan
+from agents.planner import ReviewPlan
 
 logger = get_logger(__name__)
 

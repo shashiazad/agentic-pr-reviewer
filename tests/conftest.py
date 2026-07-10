@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import pytest
-from dataclasses import dataclass
 from typing import Any
 
 from tools.github_client import PRMetadata

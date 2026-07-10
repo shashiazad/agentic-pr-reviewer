@@ -7,12 +7,12 @@ All methods use the GitHub REST API v3 via ``requests``.
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any
 
 import requests
 
-from tools.common import get_logger, redact_secrets
+from tools.common import get_logger
 
 logger = get_logger(__name__)
 

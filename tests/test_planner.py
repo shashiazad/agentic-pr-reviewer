@@ -1,15 +1,11 @@
 """Tests for agents/planner.py — language detection, plan generation, scope filtering."""
 
-import pytest
 
 from agents.planner import (
     PlannerAgent,
     detect_language,
     ReviewPlan,
-    FileTask,
 )
-from tools.diff_utils import parse_unified_diff
-from tools.common import TimeBudget
 
 
 # ---------------------------------------------------------------------------

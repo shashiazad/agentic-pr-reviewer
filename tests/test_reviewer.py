@@ -1,6 +1,5 @@
 """Tests for agents/reviewer.py — regex scanning (secrets, unsafe patterns)."""
 
-import pytest
 
 from agents.reviewer import ReviewerAgent
 

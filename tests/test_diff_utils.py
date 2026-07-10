@@ -1,6 +1,5 @@
 """Tests for tools/diff_utils.py — parsing, filtering, chunking, line mapping."""
 
-import pytest
 
 from tools.diff_utils import (
     parse_unified_diff,
@@ -8,7 +7,6 @@ from tools.diff_utils import (
     should_skip_file,
     chunk_file_diff,
     build_line_map,
-    DiffChunk,
     FileDiff,
     DiffHunk,
 )

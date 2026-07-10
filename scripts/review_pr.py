@@ -24,7 +24,6 @@ import logging
 import os
 import sys
 import time
-from pathlib import Path
 from typing import Any, Dict, List
 
 # Ensure project root is on path for model/ imports
@@ -34,7 +33,6 @@ if _project_root not in sys.path:
 
 from scripts.config import ReviewerConfig, load_config
 from scripts.diff_parser import (
-    FileDiff,
     chunk_file_diff,
     fetch_pr_diff,
     fetch_pr_metadata,
@@ -51,7 +49,6 @@ from scripts.comment_manager import (
 from scripts.prompts import detect_language
 from scripts.security_scanner import (
     findings_to_issues,
-    redact_secrets,
     scan_file_diff,
 )
 

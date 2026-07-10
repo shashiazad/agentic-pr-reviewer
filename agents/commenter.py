@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from tools.common import get_logger, redact_secrets
+from tools.common import get_logger
 from tools.github_client import GitHubClient
 
 logger = get_logger(__name__)

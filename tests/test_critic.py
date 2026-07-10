@@ -1,7 +1,5 @@
 """Tests for agents/critic.py — dedup, severity filter, budget, nit consolidation."""
 
-import pytest
-from typing import Any
 
 from agents.critic import CriticAgent, severity_key, SEVERITY_RANK
 
