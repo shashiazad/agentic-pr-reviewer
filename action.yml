@@ -60,17 +60,10 @@ runs:
       with:
         python-version: ${{ inputs.python_version }}
 
-    - name: Checkout AI Reviewer
-      uses: actions/checkout@v4
-      with:
-        repository: shashiazad/agentic-pr-reviewer
-        path: __ai-reviewer
-        ref: ${{ github.action_ref || 'main' }}
-
     - name: Install dependencies
       shell: bash
       run: |
-        pip install --quiet -r __ai-reviewer/requirements.txt
+        pip install --quiet -r ${{ github.action_path }}/requirements.txt
         # Install provider-specific deps if needed
         if [ "${{ inputs.provider }}" = "openai" ]; then
           pip install --quiet langchain-openai
@@ -97,17 +90,12 @@ runs:
         AI_REVIEW_MAX_COMMENTS: ${{ inputs.max_comments }}
         AI_REVIEW_SEVERITY: ${{ inputs.severity }}
         AI_REVIEW_DRY_RUN: ${{ inputs.dry_run }}
-        PYTHONPATH: __ai-reviewer
+        PYTHONPATH: ${{ github.action_path }}
       run: |
-        python __ai-reviewer/runner.py \
+        python ${{ github.action_path }}/runner.py \
           --repo "$GITHUB_REPOSITORY" \
           --pr "$PR_NUMBER" \
           --workspace . \
           --config "${{ inputs.config_path }}" \
-          --policy __ai-reviewer/configs/agent_policy.json \
-          --templates __ai-reviewer/policies/prompt_templates.json
-
-    - name: Cleanup
-      if: always()
-      shell: bash
-      run: rm -rf __ai-reviewer
+          --policy ${{ github.action_path }}/configs/agent_policy.json \
+          --templates ${{ github.action_path }}/policies/prompt_templates.json
