@@ -69,14 +69,15 @@ That's it. Get a [Gemini API key](https://aistudio.google.com/) (free tier avail
 |----------|:-:|:-:|:-:|
 | Python | ✅ | ✅ | Black |
 | Go | ✅ | ✅ | go vet |
-| JavaScript/TypeScript | — | ✅ | — |
+| JavaScript/TypeScript (React, Next.js) | — | ✅ | — |
 | Java | — | ✅ | — |
 | C# | — | ✅ | — |
 | Terraform | ✅ | ✅ | terraform fmt |
 | Ansible | ✅ | ✅ | ansible-lint |
 | Bash/Shell | ✅ | ✅ | ShellCheck |
 | YAML | — | ✅ | yamllint |
-| SQL | — | ✅ | — |
+| SQL (PostgreSQL) | — | ✅ | — |
+| Prisma | — | ✅ | — |
 | JSON | — | ✅ | — |
 
 Custom linters can be added via `.ai-reviewer.json` for any language.

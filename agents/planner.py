@@ -75,6 +75,12 @@ _DEFAULT_LANG_MAP: dict[str, str] = {
     ".zsh": "bash",
     ".ksh": "bash",
     ".go": "go",
+    ".js": "js_ts",
+    ".ts": "js_ts",
+    ".jsx": "js_ts",
+    ".tsx": "js_ts",
+    ".sql": "sql",
+    ".prisma": "prisma",
 }
 
 _ANSIBLE_MARKERS = ("roles/", "playbooks/", "tasks/", "handlers/", "group_vars/", "host_vars/")
