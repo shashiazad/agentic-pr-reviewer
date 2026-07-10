@@ -159,7 +159,7 @@ class TestLLMClientProvider:
         monkeypatch.delenv("AI_REVIEW_PROVIDER", raising=False)
         monkeypatch.delenv("GEMINI_MODEL_NAME", raising=False)
         client = LLMClient(provider="gemini")
-        assert client._model_name == "gemini-3.5-flash"
+        assert client._model_name == "gemini-2.5-flash"
 
     def test_model_name_env_override(self, monkeypatch):
         monkeypatch.setenv("GEMINI_MODEL_NAME", "gemini-1.5-pro")

@@ -4,11 +4,13 @@ import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+# pyrefly: ignore [missing-import]
 import google.generativeai as genai
+# pyrefly: ignore [missing-import]
 from dotenv import load_dotenv
 
 
-DEFAULT_MODEL = "gemini-3.5-flash"
+DEFAULT_MODEL = "gemini-2.5-flash"
 
 
 class GeminiConnector:

@@ -76,7 +76,7 @@ def validate_issues(raw: list[Any]) -> list[dict[str, Any]]:
 
 _PROVIDER_DEFAULTS: dict[str, dict[str, str]] = {
     "gemini": {
-        "model": "gemini-3.5-flash",
+        "model": "gemini-2.5-flash",
         "env_key": "GEMINI_API_KEY",
         "env_model": "GEMINI_MODEL_NAME",
     },
