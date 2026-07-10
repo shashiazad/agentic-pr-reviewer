@@ -1,83 +1,227 @@
-# Agentic PR Reviewer (Gemini-powered)
+# 🤖 Agentic PR Reviewer
 
-An automated Pull Request reviewer that combines:
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-green.svg)](https://www.python.org/)
+[![Tests](https://img.shields.io/badge/Tests-110%20passed-brightgreen.svg)](#running-tests)
 
-- deterministic checks (regex security scanning + linters),
-- LLM review (Google Gemini), and
-- structured GitHub review submission.
+**AI-powered code review for GitHub Pull Requests.** Drop it into any repo — get inline comments, security scanning, and a review summary in minutes.
 
-It reviews changed files in a PR, posts inline comments, generates a PR summary, and can submit **REQUEST_CHANGES** when blocking findings are present.
-
----
-
-## 1) What this project is
-
-`agentic-pr-reviewer` is a Python-based, agentic code-review system for GitHub PRs.
-
-The project has two execution styles:
-
-1. **Agentic pipeline** (primary):
-   - entry: `runner.py`
-   - orchestrator: `agents/orchestrator.py`
-   - agents: planner, reviewer, critic, commenter
-
-2. **Script pipeline** (legacy/alternate):
-   - entry: `scripts/review_pr.py`
-   - components in `scripts/*`
-
-Both pipelines review PR diffs and post comments through GitHub APIs.
+Supports **Gemini**, **OpenAI**, **Anthropic**, and **Ollama** (local/free).
 
 ---
 
-## 2) Tech stack and dependencies
+## ⚡ Quick Start (GitHub Actions)
 
-- **Language:** Python 3.11+
-- **LLM provider:** Google Gemini via `langchain-google-genai` (`ChatGoogleGenerativeAI`)
-- **Model default:** `gemini-3.5-flash`
-- **Orchestration:** LangGraph `StateGraph` (compiled, conditional-edge pipeline)
-- **LLM framework:** LangChain Core (message types, model abstraction)
-- **GitHub integration:** GitHub REST API (PR metadata, comments, reviews)
-- **CI/CD:** GitHub Actions (reusable workflow + caller workflow)
-- **Static checks/linters:** Terraform, Ansible, YAML, Python, Shell toolchain (depending on changed files)
+Add this to `.github/workflows/review.yml` in your repo:
 
-Key files:
+```yaml
+name: AI Code Review
 
-- `runner.py` – CLI entrypoint for agentic flow
-- `agents/orchestrator.py` – LangGraph-powered pipeline controller
-- `agents/graph.py` – LangGraph state schema + compiled graph builder
-- `agents/planner.py` – diff planning/chunking/linter selection
-- `agents/reviewer.py` – regex + LLM review execution
-- `agents/critic.py` – schema/duplication/severity/budget validation
-- `agents/commenter.py` – GitHub review/comment posting
-- `policies/prompt_templates.json` – strict prompt contracts
-- `configs/agent_policy.json` – runtime behavior controls
-- `.github/workflows/reusable-review.yml` – reusable CI workflow
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: shashiazad/agentic-pr-reviewer@v1
+        with:
+          gemini_api_key: ${{ secrets.GEMINI_API_KEY }}
+```
+
+That's it. Get a [Gemini API key](https://aistudio.google.com/) (free tier available), add it as a repo secret, and every PR gets reviewed.
 
 ---
 
-## 3) How it works (end-to-end)
+## ✨ Features
 
-### 3.1 Trigger and environment
+| Feature | Description |
+|---------|-------------|
+| **Multi-agent pipeline** | Planner → Reviewer → Critic → Commenter, orchestrated by LangGraph |
+| **Multi-LLM support** | Gemini (default), OpenAI, Anthropic, Ollama — switch with one env var |
+| **Security scanning** | Regex-based detection of hardcoded secrets, AWS keys, private keys, unsafe patterns |
+| **Inline comments** | Line-specific review comments with severity, explanation, and fix suggestion |
+| **PR summary** | Markdown summary with top issues table and actionable checklist |
+| **Review personas** | `strict`, `balanced`, `lenient`, `security-only` — one-line config |
+| **PR size labels** | Auto-labels PRs as `size/XS` through `size/XL` for triage |
+| **Scope controls** | `focus_areas` (whitelist) and `ignore_paths` to control what gets reviewed |
+| **Comment budgeting** | Caps inline comments to avoid PR spam; consolidates low-severity nits |
+| **Merge gating** | `REQUEST_CHANGES` when blocking issues exist; `APPROVE` on clean runs |
+| **Dry-run mode** | Full pipeline without posting to GitHub — great for testing |
+| **Audit logging** | JSONL audit trail with automatic secret redaction |
+| **Graceful failures** | Posts a failure summary instead of silently failing |
+| **Configurable linters** | Bring your own linters via `.ai-reviewer.json` |
 
-Typical trigger: Pull Request events via GitHub Actions.
+---
 
-Required env vars:
+## 🌐 Supported Languages
 
-- `GITHUB_TOKEN`
-- `GEMINI_API_KEY`
-- `GITHUB_REPOSITORY`
-- `PR_NUMBER`
+| Language | Regex Scanning | LLM Review | Built-in Linter |
+|----------|:-:|:-:|:-:|
+| Python | ✅ | ✅ | Black |
+| Go | ✅ | ✅ | go vet |
+| JavaScript/TypeScript | — | ✅ | — |
+| Java | — | ✅ | — |
+| C# | — | ✅ | — |
+| Terraform | ✅ | ✅ | terraform fmt |
+| Ansible | ✅ | ✅ | ansible-lint |
+| Bash/Shell | ✅ | ✅ | ShellCheck |
+| YAML | — | ✅ | yamllint |
+| SQL | — | ✅ | — |
+| JSON | — | ✅ | — |
 
-Optional controls:
+Custom linters can be added via `.ai-reviewer.json` for any language.
 
-- `AI_REVIEW_MAX_COMMENTS`
-- `AI_REVIEW_SEVERITY`
-- `AI_REVIEW_TIMEOUT`
-- `GEMINI_MODEL_NAME`
+---
 
-### 3.2 LangGraph orchestrator
+## 🔌 LLM Providers
 
-The primary workflow is a compiled **LangGraph `StateGraph`** with typed state and conditional edges:
+Set `AI_REVIEW_PROVIDER` to switch providers. Only the chosen provider's package is required.
+
+### Gemini (Default)
+
+```yaml
+- uses: shashiazad/agentic-pr-reviewer@v1
+  with:
+    gemini_api_key: ${{ secrets.GEMINI_API_KEY }}
+```
+
+### OpenAI
+
+```yaml
+- uses: shashiazad/agentic-pr-reviewer@v1
+  with:
+    provider: openai
+    openai_api_key: ${{ secrets.OPENAI_API_KEY }}
+    model_name: gpt-4o-mini  # optional, this is the default
+```
+
+### Anthropic
+
+```yaml
+- uses: shashiazad/agentic-pr-reviewer@v1
+  with:
+    provider: anthropic
+    anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+    model_name: claude-sonnet-4-20250514  # optional
+```
+
+### Ollama (Local/Free)
+
+```yaml
+- uses: shashiazad/agentic-pr-reviewer@v1
+  with:
+    provider: ollama
+    model_name: llama3.1
+  env:
+    OLLAMA_BASE_URL: http://localhost:11434
+```
+
+---
+
+## ⚙️ Configuration
+
+Create a `.ai-reviewer.json` in your repo root to customize behavior:
+
+```json
+{
+  "persona": "balanced",
+  "focus_areas": ["src/**", "lib/**"],
+  "ignore_paths": ["docs/", "migrations/"],
+  "commenter": {
+    "enable_approval": true,
+    "blocking_severities": ["error", "warn"],
+    "enable_size_labels": true
+  }
+}
+```
+
+### Review Personas
+
+One-line configuration for common review styles:
+
+| Persona | Severity | Max Comments | Blocks On | Best For |
+|---------|----------|:---:|-----------|----------|
+| `strict` | info+ | 40 | error, warn | Fintech, compliance-heavy teams |
+| `balanced` | info+ | 25 | error, warn | Most teams (default behavior) |
+| `lenient` | warn+ | 15 | error only | Fast-moving startups |
+| `security-only` | error | 10 | error | CI gate for security checks only |
+
+### Full Configuration Reference
+
+```json
+{
+  "persona": "balanced",
+  "focus_areas": ["src/**", "app/**"],
+  "ignore_paths": ["docs/", "test/fixtures/"],
+  "linters": [
+    {
+      "name": "eslint",
+      "languages": ["js_ts"],
+      "command": ["npx", "eslint", "--format", "compact"],
+      "scope": "file",
+      "success_codes": [0]
+    }
+  ],
+  "language_map": {
+    ".py": "python",
+    ".js": "js_ts",
+    ".ts": "js_ts"
+  },
+  "secret_patterns": [
+    {
+      "pattern": "my_secret_pattern\\s*=\\s*['\"][^'\"]{8,}['\"]",
+      "message": "Custom secret detected",
+      "suggestion": "Use a secret manager.",
+      "ignore_case": true
+    }
+  ],
+  "commenter": {
+    "enable_approval": true,
+    "blocking_severities": ["error", "warn"],
+    "enable_size_labels": true
+  }
+}
+```
+
+### Action Inputs
+
+| Input | Default | Description |
+|-------|---------|-------------|
+| `gemini_api_key` | — | Gemini API key |
+| `openai_api_key` | — | OpenAI API key |
+| `anthropic_api_key` | — | Anthropic API key |
+| `provider` | `gemini` | LLM provider: `gemini`, `openai`, `anthropic`, `ollama` |
+| `model_name` | auto | Model name override |
+| `severity` | `info` | Minimum severity: `info`, `warn`, `error` |
+| `max_comments` | `25` | Maximum inline comments |
+| `config_path` | `.ai-reviewer.json` | Path to config file |
+| `dry_run` | `false` | Run without posting |
+| `fail_on_errors` | `false` | Fail CI if blocking issues found |
+
+### Environment Variables
+
+| Variable | Description |
+|----------|-------------|
+| `AI_REVIEW_PROVIDER` | LLM provider (`gemini`, `openai`, `anthropic`, `ollama`) |
+| `AI_REVIEW_MAX_COMMENTS` | Override max inline comments |
+| `AI_REVIEW_SEVERITY` | Override minimum severity |
+| `AI_REVIEW_TIMEOUT` | Max runtime in seconds (default: 300) |
+| `AI_REVIEW_TEMPERATURE` | LLM temperature (default: 0.1) |
+| `AI_REVIEW_DRY_RUN` | Enable dry-run mode |
+
+---
+
+## 🏗️ Architecture
 
 ```
 fetch_pr → plan_and_diff →[skip?]→ run_linters → review_chunks
@@ -89,244 +233,106 @@ fetch_pr → plan_and_diff →[skip?]→ run_linters → review_chunks
                           summarize → END
 ```
 
-Key LangGraph features used:
+The pipeline is a compiled **LangGraph StateGraph** with typed state, conditional edges, per-node retry, and graceful failure routing.
 
-- **Typed state** (`ReviewState` TypedDict) flows between nodes
-- **Conditional edges** for skip-review, budget expiry, and error routing
-- **Per-node retry** with bounded attempts and exponential backoff
-- **Graceful failure node** posts a failure summary to avoid silent failures
-- Agent instances captured via **closure** (not serialised into state)
-
-### 3.3 PlannerAgent
-
-- Parses unified diff
-- Filters skipped files (lockfiles, minified files, vendor/dist, generated files)
-- Detects language by extension/path markers (Terraform, Ansible, YAML, Python, Bash)
-- Chunks large diffs for token-safe LLM calls
-- Selects relevant linters per language
-
-### 3.4 ReviewerAgent
-
-Two-phase detection:
-
-1. **Deterministic pre-scan**
-   - secret patterns
-   - dangerous shell/code patterns
-
-2. **LLM chunk review**
-   - strict system/per-file prompts
-   - JSON output contract
-   - line-specific findings
-
-Then produces a PR summary prompt.
-
-If LLM calls fail (quota/auth/model problems), review still continues with deterministic findings and operational warning behavior.
-
-### 3.5 CriticAgent
-
-- filters by severity threshold
-- deduplicates using stable hash
-- sorts by severity (error > warn > info)
-- enforces comment budget
-- can consolidate many low-priority nits
-- performs advisory contradiction checks
-
-### 3.6 CommentAgent / CommentManager
-
-- Posts summary + inline comments to PR
-- Idempotent summary marker support
-- Uses batch review API when possible
-- Falls back to individual inline comments when batch fails
-- Uses descriptive format:
-  - severity/category
-  - what's wrong
-  - how to fix
-- Review event behavior:
-  - `REQUEST_CHANGES` when blocking findings exist (error/warn)
-  - comment/approve behavior for non-blocking/clean runs
+| Agent | Role |
+|-------|------|
+| **PlannerAgent** | Parses diffs, filters files, detects languages, chunks for LLM |
+| **ReviewerAgent** | Regex security scan + LLM review per chunk |
+| **CriticAgent** | Deduplicates, validates, budgets, consolidates nits |
+| **CommentAgent** | Posts summary + inline comments via GitHub API |
 
 ---
 
-## 4) Prompting strategy and anti-hallucination techniques
-
-Prompts are centralized in `policies/prompt_templates.json` and enforce:
-
-- review only diff-visible content
-- no speculation about hidden code
-- exact line-numbered issues
-- strict JSON schema output
-- return empty array when no real issue exists
-- concise markdown summary format from known findings only
-
-This reduces hallucinations and improves parser reliability.
-
----
-
-## 5) Security and reliability techniques used
-
-- fail-fast checks for required secrets (`GITHUB_TOKEN`, `GEMINI_API_KEY`)
-- deterministic regex scanning as safety net
-- LLM retry + graceful fallback strategy
-- review deduplication with stable hashing
-- bounded runtime with time budget and retry policy
-- comment budget controls to avoid PR spam
-- dry-run support for non-posting test runs
-
----
-
-## 6) Running locally
+## 🧪 Running Tests
 
 ```bash
-python runner.py \
-  --repo owner/repo \
-  --pr 123 \
-  --config .ai-reviewer.json \
-  --policy configs/agent_policy.json \
-  --templates policies/prompt_templates.json
+# Setup
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+
+# Run all tests
+pytest tests/ -v
+
+# With coverage
+pytest tests/ -v --cov=agents --cov=tools --cov-report=term-missing
 ```
 
-Dry-run mode:
+---
+
+## 🖥️ Running Locally
 
 ```bash
+# Review a PR without posting (dry-run)
 python runner.py --repo owner/repo --pr 123 --dry-run
+
+# Full review with posting
+export GITHUB_TOKEN="your_token"
+export GEMINI_API_KEY="your_key"
+python runner.py --repo owner/repo --pr 123
+
+# Use a different provider
+export AI_REVIEW_PROVIDER=openai
+export OPENAI_API_KEY="your_key"
+python runner.py --repo owner/repo --pr 123
 ```
 
 ---
 
-## 7) Configuration model
+## 📁 Example Configs
 
-- `.ai-reviewer.json` (project-level behavior)
-- `configs/agent_policy.json` (agent runtime policies)
-- `policies/prompt_templates.json` (system/per-file/summary prompts)
+Ready-to-use configurations in the [`examples/`](examples/) directory:
 
-Tune these to control:
+| Config | Use Case |
+|--------|----------|
+| [`minimal.json`](examples/minimal.json) | Bare minimum — just enable approval |
+| [`startup-fast.json`](examples/startup-fast.json) | Lenient mode, low noise, size labels |
+| [`fintech-strict.json`](examples/fintech-strict.json) | Strict security, focused review scope |
+| [`monorepo.json`](examples/monorepo.json) | Multi-service repo with custom linters |
 
-- comment counts
-- severity threshold
-- chunk sizes
-- retry/budget behavior
-- prompt strictness and output contracts
+---
 
-## 8) Integrating in other Repositories (Step-by-Step Setup)
+## 🔄 Reusable Workflow (Alternative)
 
-To use `agentic-pr-reviewer` in another repository, follow these quick integration steps:
-
-### Step 1: Create a GitHub Action Workflow
-Create `.github/workflows/agentic-review.yml` in the repository you want to review:
+If you prefer `workflow_call` over the composite action:
 
 ```yaml
-name: Automated Code Review
-
-on:
-  pull_request:
-    types: [opened, synchronize, reopened]
-
 jobs:
   review:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pull-requests: write
-
-    steps:
-      - name: Checkout caller repo
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Run Agentic Reviewer
-        uses: shashiazad/agentic-pr-reviewer/.github/workflows/reusable-review.yml@main
-        with:
-          severity: "info"     # Minimum severity to post (info, warn, error)
-          max_comments: 25     # Maximum inline comments to avoid PR spam
-        secrets:
-          token: ${{ secrets.GITHUB_TOKEN }}
-          gemini_api_key: ${{ secrets.GEMINI_API_KEY }}
-```
-
-### Step 2: Add Repository Secrets
-Get a Gemini API Key from Google AI Studio and add it as a repository secret under **Settings** ➔ **Secrets and variables** ➔ **Actions** in your caller repository:
-- **Name**: `GEMINI_API_KEY`
-- **Value**: `[your_gemini_api_key_here]`
-
-### Step 3: Configure Project-level Review Policies (Optional)
-Add a `.ai-reviewer.json` file to the root of your repository to customize the rules. Below is a complete configuration specification:
-
-```json
-{
-  "linters": [
-    {
-      "name": "eslint",
-      "languages": ["js_ts"],
-      "command": ["npx", "eslint"],
-      "scope": "file",
-      "success_codes": [0]
-    },
-    {
-      "name": "black",
-      "languages": ["python"],
-      "command": ["black", "--check", "--diff", "."],
-      "scope": "directory",
-      "success_codes": [0]
-    }
-  ],
-  "language_map": {
-    ".py": "python",
-    ".js": "js_ts",
-    ".ts": "js_ts"
-  },
-  "secret_patterns": [
-    {
-      "pattern": "secret_key\\s*[:=]\\s*['\"][^'\"]{8,}['\"]",
-      "message": "Custom secret check: Avoid committing API keys.",
-      "suggestion": "Use a secret manager.",
-      "ignore_case": true
-    }
-  ],
-  "commenter": {
-    "enable_approval": true,
-    "blocking_severities": ["error", "warn"]
-  }
-}
+    uses: shashiazad/agentic-pr-reviewer/.github/workflows/reusable-review.yml@main
+    with:
+      severity: "info"
+      max_comments: 25
+    secrets:
+      token: ${{ secrets.GITHUB_TOKEN }}
+      gemini_api_key: ${{ secrets.GEMINI_API_KEY }}
 ```
 
 ---
 
-## 9) Customizing Models & Approvals
+## ❓ FAQ
 
-### Swapping Gemini Models
-The reviewer uses the `gemini-3.5-flash` model by default for fast, cost-efficient reviews. If you want to use a more powerful model (e.g. `gemini-1.5-pro` or future models) in your repository, simply configure the `GEMINI_MODEL_NAME` environment variable in your workflow run step:
+**Q: Is my code sent to an external LLM?**
+Yes, PR diffs are sent to the configured LLM provider. For sensitive codebases, use Ollama to keep everything local.
 
-```yaml
-      - name: Run Agentic Reviewer
-        uses: shashiazad/agentic-pr-reviewer/.github/workflows/reusable-review.yml@main
-        env:
-          GEMINI_MODEL_NAME: "gemini-1.5-pro"
-        # ...
-```
+**Q: What permissions does the bot need?**
+`contents: read` and `pull-requests: write`. It cannot push commits or modify branches.
 
-### PR Auto-Approval
-Set `"enable_approval": true` inside `.ai-reviewer.json`'s `"commenter"` config block to instruct the bot to submit an **APPROVE** review event if no issues of `"blocking_severities"` (like `error` or `warn`) are found. If blocking findings are present, it will default to a `COMMENT` review event unless the workflow is set to submit `REQUEST_CHANGES`.
+**Q: Can it auto-approve PRs?**
+Yes — set `"enable_approval": true` in `.ai-reviewer.json`. It will submit `APPROVE` when no blocking issues are found.
+
+**Q: How do I reduce comment noise?**
+Use the `lenient` persona, increase `severity` to `warn`, or lower `max_comments`.
+
+**Q: Does it work with private repos?**
+Yes. The `GITHUB_TOKEN` secret in Actions automatically has access to the repo.
 
 ---
 
-## 10) High-Level Architecture
+## 🤝 Contributing
 
-```
-fetch_pr → plan_and_diff →[skip?]→ run_linters → review_chunks
-                               │                       │
-                               ▼              [budget expired?]
-                        post_comments ◄── critique ◄───┘
-                               │
-                               ▼
-                           summarize → END
-```
+See [CONTRIBUTING.md](CONTRIBUTING.md) for setup instructions, code style, and how to submit PRs.
 
-1. **fetch_pr** — Fetch PR metadata from GitHub API
-2. **plan_and_diff** — Fetch unified diff, filter files, chunk for LLM, select linters
-3. **run_linters** — Execute relevant linters (dynamically configured in `.ai-reviewer.json` or fallback defaults)
-4. **review_chunks** — Deterministic regex scans + LLM review per chunk (via `langchain-google-genai`)
-5. **critique** — Deduplicate, validate severity, enforce comment budget, detect contradictions
-6. **post_comments** — Post inline comments + summary as GitHub review (submits `APPROVE` on clean runs if configured)
-7. **summarize** — Log final stats and return structured receipt
+## 📄 License
 
+[MIT](LICENSE) — use it however you want.

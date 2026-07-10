@@ -1,4 +1,11 @@
-"""LLM client wrapping langchain ChatGoogleGenerativeAI with retry, JSON validation, and budgeting."""
+"""LLM client wrapping multiple LangChain chat models with retry, JSON validation, and budgeting.
+
+Supported providers (set via AI_REVIEW_PROVIDER env var):
+  - gemini   (default) — Google Gemini via langchain-google-genai
+  - openai              — OpenAI GPT models via langchain-openai
+  - anthropic           — Anthropic Claude via langchain-anthropic
+  - ollama              — Local LLMs via langchain-ollama (free, no API key)
+"""
 
 from __future__ import annotations
 
@@ -64,18 +71,58 @@ def validate_issues(raw: list[Any]) -> list[dict[str, Any]]:
 
 
 # ---------------------------------------------------------------------------
+# Provider defaults
+# ---------------------------------------------------------------------------
+
+_PROVIDER_DEFAULTS: dict[str, dict[str, str]] = {
+    "gemini": {
+        "model": "gemini-3.5-flash",
+        "env_key": "GEMINI_API_KEY",
+        "env_model": "GEMINI_MODEL_NAME",
+    },
+    "openai": {
+        "model": "gpt-4o-mini",
+        "env_key": "OPENAI_API_KEY",
+        "env_model": "OPENAI_MODEL_NAME",
+    },
+    "anthropic": {
+        "model": "claude-sonnet-4-20250514",
+        "env_key": "ANTHROPIC_API_KEY",
+        "env_model": "ANTHROPIC_MODEL_NAME",
+    },
+    "ollama": {
+        "model": "llama3.1",
+        "env_key": "",  # No API key needed
+        "env_model": "OLLAMA_MODEL_NAME",
+    },
+}
+
+SUPPORTED_PROVIDERS = list(_PROVIDER_DEFAULTS.keys())
+
+
+# ---------------------------------------------------------------------------
 # LLM Client
 # ---------------------------------------------------------------------------
 
 
 class LLMClient:
-    """Wraps langchain ChatGoogleGenerativeAI with retry, schema validation, and budgeting.
+    """Wraps LangChain chat models with retry, schema validation, and budgeting.
+
+    Provider selection is driven by the ``AI_REVIEW_PROVIDER`` environment
+    variable (default: ``gemini``).  Each provider uses its respective
+    LangChain integration package, which must be installed separately
+    (see ``requirements-providers.txt``).
 
     Environment overrides:
-      GEMINI_API_KEY         — Google Gemini API key (required)
-      GEMINI_MODEL_NAME      — Gemini model name (default: gemini-3.5-flash)
-      AI_REVIEW_TEMPERATURE  — prompt temperature
-      AI_REVIEW_TIMEOUT      — per-call timeout in seconds
+      AI_REVIEW_PROVIDER     — LLM provider: gemini, openai, anthropic, ollama
+      AI_REVIEW_TEMPERATURE  — prompt temperature (default: 0.1)
+      AI_REVIEW_TIMEOUT      — per-call timeout in seconds (default: 120)
+
+      Provider-specific:
+        GEMINI_API_KEY / GEMINI_MODEL_NAME
+        OPENAI_API_KEY / OPENAI_MODEL_NAME
+        ANTHROPIC_API_KEY / ANTHROPIC_MODEL_NAME
+        OLLAMA_BASE_URL / OLLAMA_MODEL_NAME
     """
 
     def __init__(
@@ -84,7 +131,19 @@ class LLMClient:
         max_tokens: int | None = None,
         max_retries: int = 2,
         timeout: int | None = None,
+        provider: str | None = None,
     ):
+        self.provider = (
+            provider
+            or os.environ.get("AI_REVIEW_PROVIDER", "gemini")
+        ).lower().strip()
+
+        if self.provider not in _PROVIDER_DEFAULTS:
+            raise ValueError(
+                f"Unsupported LLM provider '{self.provider}'. "
+                f"Supported: {', '.join(SUPPORTED_PROVIDERS)}"
+            )
+
         self.temperature = temperature or env_float("AI_REVIEW_TEMPERATURE", 0.1)
         self.max_tokens = max_tokens or env_int("AI_REVIEW_MAX_TOKENS", 800)
         self.max_retries = max_retries
@@ -93,21 +152,99 @@ class LLMClient:
         # Lazy model — created on first call
         self._chat_model: Any = None
 
+        defaults = _PROVIDER_DEFAULTS[self.provider]
+        self._model_name = os.environ.get(
+            defaults["env_model"], defaults["model"]
+        )
+        logger.info(
+            "LLM client configured: provider=%s model=%s",
+            self.provider,
+            self._model_name,
+        )
+
     def _get_model(self) -> Any:
-        """Lazily import and instantiate ChatGoogleGenerativeAI."""
+        """Lazily import and instantiate the provider-specific chat model."""
         if self._chat_model is not None:
             return self._chat_model
 
+        if self.provider == "gemini":
+            self._chat_model = self._build_gemini()
+        elif self.provider == "openai":
+            self._chat_model = self._build_openai()
+        elif self.provider == "anthropic":
+            self._chat_model = self._build_anthropic()
+        elif self.provider == "ollama":
+            self._chat_model = self._build_ollama()
+
+        return self._chat_model
+
+    # -- provider builders ---------------------------------------------------
+
+    def _build_gemini(self) -> Any:
+        """Build a ChatGoogleGenerativeAI instance."""
         from langchain_google_genai import ChatGoogleGenerativeAI
 
-        self._chat_model = ChatGoogleGenerativeAI(
-            model=os.environ.get("GEMINI_MODEL_NAME", "gemini-3.5-flash"),
+        return ChatGoogleGenerativeAI(
+            model=self._model_name,
             google_api_key=os.environ.get("GEMINI_API_KEY", ""),
             temperature=self.temperature,
             max_output_tokens=self.max_tokens,
             timeout=self.timeout,
         )
-        return self._chat_model
+
+    def _build_openai(self) -> Any:
+        """Build a ChatOpenAI instance."""
+        try:
+            from langchain_openai import ChatOpenAI
+        except ImportError:
+            raise ImportError(
+                "OpenAI provider requires 'langchain-openai'. "
+                "Install it: pip install langchain-openai"
+            )
+
+        return ChatOpenAI(
+            model=self._model_name,
+            api_key=os.environ.get("OPENAI_API_KEY", ""),
+            temperature=self.temperature,
+            max_tokens=self.max_tokens,
+            timeout=self.timeout,
+        )
+
+    def _build_anthropic(self) -> Any:
+        """Build a ChatAnthropic instance."""
+        try:
+            from langchain_anthropic import ChatAnthropic
+        except ImportError:
+            raise ImportError(
+                "Anthropic provider requires 'langchain-anthropic'. "
+                "Install it: pip install langchain-anthropic"
+            )
+
+        return ChatAnthropic(
+            model=self._model_name,
+            api_key=os.environ.get("ANTHROPIC_API_KEY", ""),
+            temperature=self.temperature,
+            max_tokens=self.max_tokens,
+            timeout=self.timeout,
+        )
+
+    def _build_ollama(self) -> Any:
+        """Build a ChatOllama instance for local LLMs."""
+        try:
+            from langchain_ollama import ChatOllama
+        except ImportError:
+            raise ImportError(
+                "Ollama provider requires 'langchain-ollama'. "
+                "Install it: pip install langchain-ollama"
+            )
+
+        base_url = os.environ.get("OLLAMA_BASE_URL", "http://localhost:11434")
+        return ChatOllama(
+            model=self._model_name,
+            base_url=base_url,
+            temperature=self.temperature,
+            num_predict=self.max_tokens,
+        )
 
     # -- core call with retry ------------------------------------------------
 

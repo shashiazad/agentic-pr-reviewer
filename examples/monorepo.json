@@ -1,0 +1,47 @@
+{
+  "persona": "balanced",
+  "focus_areas": [
+    "services/api/**",
+    "services/auth/**",
+    "packages/core/**",
+    "libs/shared/**"
+  ],
+  "ignore_paths": [
+    "docs/",
+    "scripts/ci/",
+    "services/legacy/",
+    "packages/generated/",
+    "migrations/",
+    "fixtures/",
+    "test/snapshots/"
+  ],
+  "linters": [
+    {
+      "name": "eslint",
+      "languages": ["js_ts"],
+      "command": ["npx", "eslint", "--format", "compact"],
+      "scope": "file",
+      "success_codes": [0]
+    },
+    {
+      "name": "ruff",
+      "languages": ["python"],
+      "command": ["ruff", "check", "--output-format", "text"],
+      "scope": "file",
+      "success_codes": [0]
+    }
+  ],
+  "language_map": {
+    ".py": "python",
+    ".js": "js_ts",
+    ".ts": "js_ts",
+    ".tsx": "js_ts",
+    ".jsx": "js_ts",
+    ".go": "go"
+  },
+  "commenter": {
+    "enable_approval": true,
+    "blocking_severities": ["error", "warn"],
+    "enable_size_labels": true
+  }
+}

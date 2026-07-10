@@ -1,0 +1,16 @@
+# Agentic PR Reviewer — Optional LLM Provider Dependencies
+#
+# Only install the provider(s) you need:
+#   pip install -r requirements-providers.txt       # install all
+#   pip install langchain-openai                     # just OpenAI
+#   pip install langchain-anthropic                  # just Anthropic
+#   pip install langchain-ollama                     # just Ollama (local)
+
+# OpenAI (GPT-4o, GPT-4o-mini, etc.)
+langchain-openai>=0.2.0
+
+# Anthropic (Claude Sonnet, Haiku, etc.)
+langchain-anthropic>=0.2.0
+
+# Ollama (local/self-hosted LLMs — free, no API key needed)
+langchain-ollama>=0.2.0

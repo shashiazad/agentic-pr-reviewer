@@ -1,0 +1,113 @@
+name: "Agentic PR Reviewer"
+description: "AI-powered code review for GitHub PRs. Supports Gemini, OpenAI, Anthropic, and Ollama."
+author: "Shashi Azad"
+
+branding:
+  icon: "eye"
+  color: "purple"
+
+inputs:
+  gemini_api_key:
+    description: "Gemini API key (required for default Gemini provider)"
+    required: false
+  openai_api_key:
+    description: "OpenAI API key (required for OpenAI provider)"
+    required: false
+  anthropic_api_key:
+    description: "Anthropic API key (required for Anthropic provider)"
+    required: false
+  github_token:
+    description: "GitHub token for posting reviews (defaults to github.token)"
+    required: false
+    default: ${{ github.token }}
+  provider:
+    description: "LLM provider: gemini, openai, anthropic, ollama"
+    required: false
+    default: "gemini"
+  model_name:
+    description: "Model name override (e.g., gpt-4o, claude-sonnet-4-20250514, llama3.1)"
+    required: false
+  severity:
+    description: "Minimum severity to report: info, warn, error"
+    required: false
+    default: "info"
+  max_comments:
+    description: "Maximum inline comments to post"
+    required: false
+    default: "25"
+  config_path:
+    description: "Path to .ai-reviewer.json config file"
+    required: false
+    default: ".ai-reviewer.json"
+  dry_run:
+    description: "Run without posting comments (true/false)"
+    required: false
+    default: "false"
+  fail_on_errors:
+    description: "Fail the action if blocking issues are found (true/false)"
+    required: false
+    default: "false"
+  python_version:
+    description: "Python version to use"
+    required: false
+    default: "3.11"
+
+runs:
+  using: "composite"
+  steps:
+    - name: Setup Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python_version }}
+
+    - name: Checkout AI Reviewer
+      uses: actions/checkout@v4
+      with:
+        repository: shashiazad/agentic-pr-reviewer
+        path: __ai-reviewer
+        ref: ${{ github.action_ref || 'main' }}
+
+    - name: Install dependencies
+      shell: bash
+      run: |
+        pip install --quiet -r __ai-reviewer/requirements.txt
+        # Install provider-specific deps if needed
+        if [ "${{ inputs.provider }}" = "openai" ]; then
+          pip install --quiet langchain-openai
+        elif [ "${{ inputs.provider }}" = "anthropic" ]; then
+          pip install --quiet langchain-anthropic
+        elif [ "${{ inputs.provider }}" = "ollama" ]; then
+          pip install --quiet langchain-ollama
+        fi
+
+    - name: Run Agentic AI Review
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ inputs.github_token }}
+        GEMINI_API_KEY: ${{ inputs.gemini_api_key }}
+        OPENAI_API_KEY: ${{ inputs.openai_api_key }}
+        ANTHROPIC_API_KEY: ${{ inputs.anthropic_api_key }}
+        AI_REVIEW_PROVIDER: ${{ inputs.provider }}
+        GEMINI_MODEL_NAME: ${{ inputs.model_name }}
+        OPENAI_MODEL_NAME: ${{ inputs.model_name }}
+        ANTHROPIC_MODEL_NAME: ${{ inputs.model_name }}
+        OLLAMA_MODEL_NAME: ${{ inputs.model_name }}
+        GITHUB_REPOSITORY: ${{ github.repository }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+        AI_REVIEW_MAX_COMMENTS: ${{ inputs.max_comments }}
+        AI_REVIEW_SEVERITY: ${{ inputs.severity }}
+        AI_REVIEW_DRY_RUN: ${{ inputs.dry_run }}
+        PYTHONPATH: __ai-reviewer
+      run: |
+        python __ai-reviewer/runner.py \
+          --repo "$GITHUB_REPOSITORY" \
+          --pr "$PR_NUMBER" \
+          --workspace . \
+          --config "${{ inputs.config_path }}" \
+          --policy __ai-reviewer/configs/agent_policy.json \
+          --templates __ai-reviewer/policies/prompt_templates.json
+
+    - name: Cleanup
+      if: always()
+      shell: bash
+      run: rm -rf __ai-reviewer

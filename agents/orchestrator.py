@@ -42,6 +42,64 @@ from agents.graph import build_review_graph, ReviewState
 
 logger = get_logger(__name__)
 
+# ---------------------------------------------------------------------------
+# Review Persona Presets
+# ---------------------------------------------------------------------------
+
+PERSONA_PRESETS: dict[str, dict[str, Any]] = {
+    "strict": {
+        "critic": {"min_severity": "info"},
+        "commenter": {
+            "review_event": "REQUEST_CHANGES",
+            "blocking_severities": ["error", "warn"],
+            "max_inline_comments": 40,
+            "enable_approval": True,
+        },
+        "orchestrator": {"max_comments": 40},
+    },
+    "balanced": {
+        "critic": {"min_severity": "info"},
+        "commenter": {
+            "review_event": "COMMENT",
+            "blocking_severities": ["error", "warn"],
+            "max_inline_comments": 25,
+            "enable_approval": True,
+        },
+        "orchestrator": {"max_comments": 25},
+    },
+    "lenient": {
+        "critic": {"min_severity": "warn"},
+        "commenter": {
+            "review_event": "COMMENT",
+            "blocking_severities": ["error"],
+            "max_inline_comments": 15,
+            "enable_approval": False,
+        },
+        "orchestrator": {"max_comments": 15},
+    },
+    "security-only": {
+        "critic": {"min_severity": "error"},
+        "commenter": {
+            "review_event": "REQUEST_CHANGES",
+            "blocking_severities": ["error"],
+            "max_inline_comments": 10,
+            "enable_approval": True,
+        },
+        "orchestrator": {"max_comments": 10},
+    },
+}
+
+
+def _deep_merge(base: dict, override: dict) -> dict:
+    """Recursively merge *override* into *base* (override wins)."""
+    result = dict(base)
+    for key, val in override.items():
+        if key in result and isinstance(result[key], dict) and isinstance(val, dict):
+            result[key] = _deep_merge(result[key], val)
+        else:
+            result[key] = val
+    return result
+
 
 # ---------------------------------------------------------------------------
 # Orchestrator
@@ -74,12 +132,23 @@ class AgentOrchestrator:
         self.policy = load_json_file(policy_path)
         self.templates = load_json_file(templates_path)
 
+        # Apply persona presets if configured
+        persona_name = self.config.get("persona", "").lower().strip()
+        if persona_name and persona_name in PERSONA_PRESETS:
+            logger.info("Applying review persona: %s", persona_name)
+            persona = PERSONA_PRESETS[persona_name]
+            self.policy = _deep_merge(self.policy, persona)
+
         # Merge configs (config overrides policy)
         linters_config = self.config.get("linters") or self.policy.get("linters")
         language_map = self.config.get("language_map") or self.templates.get("language_map")
         ansible_path_markers = self.config.get("ansible_path_markers") or self.templates.get("ansible_path_markers")
         secret_patterns = self.config.get("secret_patterns") or self.policy.get("secret_patterns")
         unsafe_patterns = self.config.get("unsafe_patterns") or self.policy.get("unsafe_patterns")
+
+        # Review scope controls
+        focus_areas = self.config.get("focus_areas", [])
+        ignore_paths = self.config.get("ignore_paths", [])
 
         # Budget
         orch_policy = self.policy.get("orchestrator", {})
@@ -103,6 +172,8 @@ class AgentOrchestrator:
             language_map=language_map,
             ansible_path_markers=ansible_path_markers,
             linters_config=linters_config,
+            focus_areas=focus_areas,
+            ignore_paths=ignore_paths,
         )
         self.reviewer = ReviewerAgent(
             llm=self.llm,
@@ -111,15 +182,21 @@ class AgentOrchestrator:
             secret_patterns=secret_patterns,
             unsafe_patterns=unsafe_patterns,
         )
+
+        # Merge commenter policy with project-level config overrides
+        commenter_policy = dict(self.policy.get("commenter", {}))
+        commenter_config = self.config.get("commenter", {})
+        commenter_policy.update(commenter_config)
+
         self.critic = CriticAgent({
             **self.policy.get("critic", {}),
             "max_inline_comments": self.max_comments,
-            "nit_consolidation": self.policy.get("commenter", {}).get("nit_consolidation", True),
-            "nit_threshold": self.policy.get("commenter", {}).get("nit_threshold", 3),
+            "nit_consolidation": commenter_policy.get("nit_consolidation", True),
+            "nit_threshold": commenter_policy.get("nit_threshold", 3),
         })
         self.commenter = CommentAgent(
             gh=self.gh,
-            policy=self.policy.get("commenter", {}),
+            policy=commenter_policy,
             dry_run=self.dry_run,
         )
 
@@ -199,3 +276,4 @@ class AgentOrchestrator:
             "dry_run": self.dry_run,
             "plan": plan.to_dict() if plan and hasattr(plan, "to_dict") else None,
         }
+

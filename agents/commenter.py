@@ -11,6 +11,19 @@ from tools.github_client import GitHubClient
 logger = get_logger(__name__)
 
 # ---------------------------------------------------------------------------
+# PR size label configuration
+# ---------------------------------------------------------------------------
+
+DEFAULT_SIZE_BUCKETS: list[tuple[int, str, str]] = [
+    # (max_changes, label_name, color)
+    (10, "size/XS", "3CBF00"),
+    (50, "size/S", "5D9801"),
+    (200, "size/M", "7F7203"),
+    (500, "size/L", "A14C05"),
+    (999_999, "size/XL", "C32607"),
+]
+
+# ---------------------------------------------------------------------------
 # CommentAgent
 # ---------------------------------------------------------------------------
 
@@ -247,3 +260,47 @@ class CommentAgent:
             },
             indent=2,
         )
+
+    # -- PR size labeling ----------------------------------------------------
+
+    def label_pr_size(
+        self,
+        repo: str,
+        pr_number: int,
+        additions: int,
+        deletions: int,
+        buckets: list[tuple[int, str, str]] | None = None,
+    ) -> str | None:
+        """Apply a size label (e.g., ``size/M``) to the PR based on total changes.
+
+        Returns the label name applied, or None if dry-run or labeling is disabled.
+        """
+        if self.dry_run:
+            total = additions + deletions
+            logger.info("Dry-run: would label PR #%d as size based on %d changes", pr_number, total)
+            return None
+
+        if not self.policy.get("enable_size_labels", False):
+            return None
+
+        buckets = buckets or DEFAULT_SIZE_BUCKETS
+        total = additions + deletions
+        label_name = buckets[-1][1]  # default to largest
+        label_color = buckets[-1][2]
+
+        for max_changes, name, color in buckets:
+            if total <= max_changes:
+                label_name = name
+                label_color = color
+                break
+
+        # Remove any existing size/* labels first
+        self.gh.remove_labels_by_prefix(repo, pr_number, "size/")
+
+        # Ensure label exists in repo, then apply it
+        self.gh.create_label(repo, label_name, label_color, f"PR size: {label_name.split('/')[-1]}")
+        self.gh.add_label(repo, pr_number, label_name)
+
+        logger.info("Labeled PR #%d as %s (%d changes)", pr_number, label_name, total)
+        return label_name
+

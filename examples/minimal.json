@@ -1,0 +1,6 @@
+{
+  "commenter": {
+    "enable_approval": true,
+    "blocking_severities": ["error", "warn"]
+  }
+}

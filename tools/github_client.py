@@ -234,3 +234,51 @@ class GitHubClient:
         }
         resp = self._post(f"/repos/{repo}/pulls/{pr}/reviews", payload)
         return str(resp.json()["id"])
+
+    # -- Label management ----------------------------------------------------
+
+    def add_label(self, repo: str, pr: int, label: str) -> None:
+        """Add a label to a PR/issue.  Creates the label first if it doesn't exist."""
+        try:
+            self._post(
+                f"/repos/{repo}/issues/{pr}/labels", {"labels": [label]}
+            )
+            logger.info("Added label '%s' to PR #%d", label, pr)
+        except requests.HTTPError as exc:
+            logger.warning("Failed to add label '%s': %s", label, str(exc)[:200])
+
+    def create_label(
+        self, repo: str, name: str, color: str, description: str = ""
+    ) -> None:
+        """Create a repository label.  Silently ignores 422 (already exists)."""
+        payload: dict[str, Any] = {
+            "name": name,
+            "color": color.lstrip("#"),
+        }
+        if description:
+            payload["description"] = description
+        try:
+            self._post(f"/repos/{repo}/labels", payload)
+            logger.info("Created label '%s'", name)
+        except requests.HTTPError as exc:
+            if exc.response is not None and exc.response.status_code == 422:
+                logger.debug("Label '%s' already exists", name)
+            else:
+                logger.warning(
+                    "Failed to create label '%s': %s", name, str(exc)[:200]
+                )
+
+    def remove_labels_by_prefix(
+        self, repo: str, pr: int, prefix: str
+    ) -> None:
+        """Remove all labels from a PR whose name starts with *prefix*."""
+        try:
+            resp = self._get(f"/repos/{repo}/issues/{pr}/labels")
+            labels = resp.json()
+            for label in labels:
+                if label.get("name", "").startswith(prefix):
+                    url = f"{self.api_base}/repos/{repo}/issues/{pr}/labels/{label['name']}"
+                    self._session.delete(url, timeout=30)
+                    logger.debug("Removed label '%s' from PR #%d", label["name"], pr)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Failed to remove prefix labels: %s", str(exc)[:200])

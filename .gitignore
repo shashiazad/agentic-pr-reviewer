@@ -9,12 +9,26 @@ __pycache__/
 *.pyo
 *.pyd
 
+# Python packaging
+*.egg-info/
+dist/
+build/
+
 # IDE files
 .vscode/
 .idea/
 .DS_Store
 
+# Environment / secrets
+.env
+model/.env
+
 # Local config / logs / state
 ai-reviewer-audit.json*
 audit.jsonl
 *.log
+
+# Test / coverage artifacts
+.coverage
+htmlcov/
+.pytest_cache/

@@ -1,0 +1,8 @@
+{
+  "persona": "lenient",
+  "commenter": {
+    "enable_approval": false,
+    "blocking_severities": ["error"],
+    "enable_size_labels": true
+  }
+}

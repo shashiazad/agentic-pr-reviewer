@@ -1,0 +1,24 @@
+# Agentic PR Reviewer — Core Dependencies
+# Install: pip install -r requirements.txt
+
+# LLM / Orchestration (Gemini is the default provider)
+google-generativeai>=0.8.0
+langchain-google-genai>=2.0.0
+langchain-core>=0.3.0
+langgraph>=0.2.0
+
+# GitHub API & HTTP
+requests>=2.31.0,<3
+
+# Config
+python-dotenv>=1.0.0,<2
+
+# Schema validation
+jsonschema>=4.20.0,<5
+
+# Testing
+pytest>=8.0.0
+pytest-cov>=5.0.0
+
+# Linting
+ruff>=0.5.0

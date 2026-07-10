@@ -115,6 +115,8 @@ class PlannerAgent:
         language_map: dict[str, str] | None = None,
         ansible_path_markers: list[str] | None = None,
         linters_config: list[dict[str, Any]] | None = None,
+        focus_areas: list[str] | None = None,
+        ignore_paths: list[str] | None = None,
     ):
         self.policy = policy or {}
         self.max_files = self.policy.get("max_files_per_run", 50)
@@ -127,6 +129,8 @@ class PlannerAgent:
         self.lang_map = language_map if language_map is not None else _DEFAULT_LANG_MAP
         self.ansible_markers = ansible_path_markers
         self.linters_config = linters_config
+        self.focus_areas: list[str] = focus_areas or []
+        self.ignore_paths: list[str] = ignore_paths or []
 
     def plan(
         self,
@@ -140,6 +144,36 @@ class PlannerAgent:
         # Parse and filter diff
         all_files = parse_unified_diff(raw_diff)
         filtered = filter_files(all_files, self.skip_patterns)
+
+        # Apply ignore_paths prefix filter
+        if self.ignore_paths:
+            before = len(filtered)
+            filtered = [
+                fd for fd in filtered
+                if not any(fd.filename.startswith(prefix) for prefix in self.ignore_paths)
+            ]
+            if len(filtered) < before:
+                logger.info(
+                    "ignore_paths filtered %d → %d files",
+                    before,
+                    len(filtered),
+                )
+
+        # Apply focus_areas whitelist filter
+        if self.focus_areas:
+            from fnmatch import fnmatch
+
+            before = len(filtered)
+            filtered = [
+                fd for fd in filtered
+                if any(fnmatch(fd.filename, pat) for pat in self.focus_areas)
+            ]
+            if len(filtered) < before:
+                logger.info(
+                    "focus_areas filtered %d → %d files",
+                    before,
+                    len(filtered),
+                )
 
         if not filtered:
             result.skip_review = True

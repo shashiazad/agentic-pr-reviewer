@@ -201,7 +201,7 @@ def build_review_graph(
         return _retry(_inner, state, "critique")
 
     def post_comments_node(state: ReviewState) -> dict:
-        """Post summary + inline comments to GitHub."""
+        """Post summary + inline comments to GitHub, then apply size label."""
         def _inner(s):
             pr: PRMetadata = s["pr_metadata"]
             receipt = commenter.post_results(
@@ -211,6 +211,18 @@ def build_review_graph(
                 issues=s.get("validated_issues", []),
                 summary_text=s.get("summary", ""),
             )
+            # Best-effort PR size labeling
+            try:
+                size_label = commenter.label_pr_size(
+                    repo=s["repo"],
+                    pr_number=s["pr_number"],
+                    additions=pr.additions,
+                    deletions=pr.deletions,
+                )
+                if size_label:
+                    receipt["size_label"] = size_label
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("Size labeling failed (non-blocking): %s", str(exc)[:200])
             return {"receipt": receipt, "current_node": "post_comments"}
         return _retry(_inner, state, "post_comments")
 

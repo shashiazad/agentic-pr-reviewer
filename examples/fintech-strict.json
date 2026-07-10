@@ -1,0 +1,24 @@
+{
+  "persona": "strict",
+  "secret_patterns": [
+    {
+      "pattern": "(?:password|passwd|pwd|secret|api.?key|access.?key|auth.?token|private.?key|client.?secret|jwt.?secret|encryption.?key|signing.?key)\\s*[:=]\\s*['\"][^'\"\\s]{8,}['\"]",
+      "message": "Potential hardcoded secret or credential",
+      "suggestion": "Use a secret manager (AWS Secrets Manager, HashiCorp Vault, or GitHub Actions secrets). Never commit credentials.",
+      "ignore_case": true
+    },
+    {
+      "pattern": "(?:AKIA|ASIA)[A-Z0-9]{16}",
+      "message": "AWS access key ID detected",
+      "suggestion": "Rotate this key immediately. Use IAM roles or environment variables.",
+      "ignore_case": false
+    }
+  ],
+  "commenter": {
+    "enable_approval": true,
+    "blocking_severities": ["error", "warn"],
+    "enable_size_labels": true
+  },
+  "focus_areas": ["src/**", "lib/**", "app/**"],
+  "ignore_paths": ["docs/", "scripts/", "migrations/", "test/fixtures/"]
+}
