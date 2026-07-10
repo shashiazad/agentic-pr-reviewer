@@ -13,10 +13,13 @@ import json
 import os
 import random
 import re
+import threading
 import time
 from typing import Any
 
 from tools.common import get_logger, env_float, env_int
+
+_API_SEMAPHORE = threading.Semaphore(3)
 
 logger = get_logger(__name__)
 
@@ -144,9 +147,9 @@ class LLMClient:
                 f"Supported: {', '.join(SUPPORTED_PROVIDERS)}"
             )
 
-        self.temperature = temperature or env_float("AI_REVIEW_TEMPERATURE", 0.1)
-        self.max_tokens = max_tokens or env_int("AI_REVIEW_MAX_TOKENS", 800)
-        self.max_retries = max_retries
+        self.temperature = temperature or float(os.environ.get("AI_REVIEW_TEMPERATURE", "0.1"))
+        self.max_tokens = max_tokens or env_int("AI_REVIEW_MAX_TOKENS", 1500)
+        self.max_retries = env_int("AI_REVIEW_RETRIES", 4)
         self.timeout = timeout or env_int("AI_REVIEW_TIMEOUT", 120)
 
         # Lazy model — created on first call
@@ -264,23 +267,25 @@ class LLMClient:
             HumanMessage(content=user_prompt),
         ]
         last_err: Exception | None = None
-        for attempt in range(self.max_retries + 1):
-            try:
-                response = model.invoke(messages)
-                return response.content
-            except Exception as exc:  # noqa: BLE001
-                last_err = exc
-                if attempt < self.max_retries:
-                    wait = (2 ** attempt) + random.uniform(0, 1)
-                    logger.warning(
-                        "LLM call failed (attempt %d/%d): %s — retrying in %.1fs",
-                        attempt + 1,
-                        self.max_retries + 1,
-                        str(exc)[:200],
-                        wait,
-                    )
-                    time.sleep(wait)
-        raise RuntimeError(f"LLM call failed after {self.max_retries + 1} attempts: {last_err}")
+        
+        with _API_SEMAPHORE:
+            for attempt in range(self.max_retries + 1):
+                try:
+                    response = model.invoke(messages)
+                    return response.content
+                except Exception as exc:  # noqa: BLE001
+                    last_err = exc
+                    if attempt < self.max_retries:
+                        wait = min(60, (3 ** attempt) + random.uniform(0, 2))
+                        logger.warning(
+                            "LLM call failed (attempt %d/%d): %s — retrying in %.1fs",
+                            attempt + 1,
+                            self.max_retries + 1,
+                            str(exc)[:200],
+                            wait,
+                        )
+                        time.sleep(wait)
+            raise RuntimeError(f"LLM call failed after {self.max_retries + 1} attempts: {last_err}")
 
     # -- review a diff chunk -------------------------------------------------
 
